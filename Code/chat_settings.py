@@ -23,6 +23,8 @@ TTS_SPEED_RANGE = (0.5, 2.0)
 IMAGE_MODES = ("auto", "on")           # auto: the model decides when to draw; on: a picture with every reply
 AVATAR_PERSONALITIES = ("Any", "Tsundere", "Kuudere")   # the 3D model's ExpressionLibrary.Personality
 AVATAR_NOTES_LIMIT = 2000
+AVATAR_CHARACTER = "Miorine"      # the 3D model's character when none is picked (CharacterManager in ChatUIAvatar)
+AVATAR_CHARACTER_LIMIT = 60
 TOOL_KEYS = {"files": "Tool Files", "git": "Tool Git", "run": "Tool Run"}   # local_tools group -> setting
 SERVER_TOOL_KEYS = {"rea": "Tool REA", "ubuntu_files": "Tool Ubuntu Files",   # groups that run on the server
                     "ubuntu_run": "Tool Ubuntu Run"}
@@ -57,6 +59,7 @@ DEFAULTS = {
     "Image Mode": "auto",             # one of IMAGE_MODES
     # The 3D model (ChatUIAvatar, Unity) acts out and speaks each reply (avatar.py). On turns TTS on.
     "Avatar": False,
+    "Avatar Character": AVATAR_CHARACTER,  # which 3D character she is: a name from the model's /api/characters
     "Avatar Personality": "Any",      # one of AVATAR_PERSONALITIES: her faces and the replies' tone
     "Avatar Notes": "",               # how she acts: faces and moves to favour or avoid
 }
@@ -118,6 +121,9 @@ def normalize(data) -> dict:
         s["Image Workflow"] = workflow.strip()
     if data.get("Image Mode") in IMAGE_MODES:
         s["Image Mode"] = data["Image Mode"]
+    character = data.get("Avatar Character")
+    if isinstance(character, str) and character.strip() and len(character.strip()) <= AVATAR_CHARACTER_LIMIT:
+        s["Avatar Character"] = character.strip()
     if data.get("Avatar Personality") in AVATAR_PERSONALITIES:
         s["Avatar Personality"] = data["Avatar Personality"]
     if isinstance(data.get("Avatar Notes"), str):

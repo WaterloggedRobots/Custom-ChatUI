@@ -7,6 +7,9 @@ on the NAS). It runs on this PC and listens on http://localhost:7870
   GET  /api/catalog      her faces, moves, presets, posture and personality
   POST /api/act          {"expression", "intensity", "action"}; or /api/motionset {"name"}
   POST /api/personality  {"personality": "Any" | "Tsundere" | "Kuudere"}
+  POST /api/reading      {"reading": true}: she takes out her tablet and reads until false
+  POST /api/character    {"name": "Miorine"}: which character she is; the catalog
+                         lists them under "characters" and the shown one as "character"
   POST /api/lipsync      {"visemes": [{"viseme": "A", "amount": 0.8}]}; the mouth
                          closes by itself half a second after the last one
 
@@ -25,8 +28,8 @@ How a reply becomes a performance:
      audio (WAV) or from the text (MP3), mouth shapes from the vowels.
 
 While a chat or the settings window wants her, AvatarLink looks for her every few
-seconds, so she's found whenever ChatUIAvatar is started, and is told her personality
-again then: it may have been sent while nothing was listening.
+seconds, so she's found whenever ChatUIAvatar is started, and is told her character and
+personality again then: they may have been sent while nothing was listening.
 
 Everything above Performer has no Qt in it (tests/test_avatar.py).
 """
@@ -386,6 +389,8 @@ class AvatarLink(QObject):
         self._complained = 0.0
         self._online = None             # None: not looked yet
         self._personality = None
+        self._character = None
+        self._reading = False
         self._watchers = set()
         self._announce = threading.Event()
         threading.Thread(target=self._work, daemon=True).start()
@@ -419,8 +424,11 @@ class AvatarLink(QObject):
             data = None
         self._catalog = (time.monotonic(), data)
         was, self._online = self._online, data is not None
-        if was is False and self._online and self._personality:
-            self._send("/api/personality", {"personality": self._personality})
+        if was is False and self._online:
+            if self._character:
+                self._send("/api/character", {"name": self._character})
+            if self._personality:
+                self._send("/api/personality", {"personality": self._personality})
         if announce or was != self._online:
             self.status.emit(data)
         return data
@@ -443,6 +451,22 @@ class AvatarLink(QObject):
         body = {k: act[k] for k in ("expression", "intensity", "action") if k in act}
         if body.get("expression") or body.get("action"):
             self._send("/api/act", body)
+
+    def character(self, name: str):
+        """Show this character (Chat Settings > 3D model > Character). Her faces and moves
+        may differ from the last one's, so the catalog is asked for again before the next reply."""
+        if name != self._character:
+            self._catalog = (0.0, self._catalog[1])
+        self._character = name
+        self._send("/api/character", {"name": name})
+
+    def reading(self, on: bool):
+        """She reads her tablet (on) or puts it away (off). Only changes are sent."""
+        on = bool(on)
+        if on == self._reading:
+            return
+        self._reading = on
+        self._send("/api/reading", {"reading": on})
 
     def personality(self, name: str):
         self._personality = name

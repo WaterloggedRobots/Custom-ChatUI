@@ -26,7 +26,7 @@ import paths
 REQUIRED = ("Character", "Pretext", chat_settings.TOOL_KEYS["git"])
 OPTIONAL = {
     "Voice": ("TTS", "TTS Engine", "TTS Voice", "TTS Speed", "TTS Auto Play", "TTS Translate"),
-    "3D model": ("Avatar", "Avatar Personality", "Avatar Notes"),
+    "3D model": ("Avatar", "Avatar Character", "Avatar Personality", "Avatar Notes"),
     "LLM model": ("Model", "Temperature"),
 }
 PERSONALITY_KEYS = (*REQUIRED, *(key for keys in OPTIONAL.values() for key in keys))

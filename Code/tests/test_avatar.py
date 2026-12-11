@@ -22,7 +22,7 @@ import chat_settings  # noqa: E402
 from tests.test_chat_settings import gui, MODELS  # noqa: E402,F401
 
 CATALOG = {
-    "posture": "Standing", "personality": "Any",
+    "posture": "Standing", "personality": "Any", "character": "Miorine", "characters": ["Miorine", "Kita"],
     "expressions": [{"name": "happy", "description": "smiling"}, {"name": "sad", "description": ""}],
     "specialExpressions": [{"name": "laugh", "description": "big laugh"}],
     "actions": [{"name": "wave", "description": "waves hello"}, {"name": "lie down", "description": ""}],
@@ -136,6 +136,15 @@ def test_avatar_settings_normalize_and_turn_the_voice_on():
     assert chat_settings.normalize({"Avatar Personality": "Yandere"})["Avatar Personality"] == "Any"
 
 
+def test_avatar_character_defaults_to_miorine_and_follows_the_personality():
+    import personalities
+    assert chat_settings.DEFAULTS["Avatar Character"] == "Miorine"
+    assert chat_settings.normalize({"Avatar Character": " Kita "})["Avatar Character"] == "Kita"
+    for bad in ("", "   ", 5, "x" * 61):
+        assert chat_settings.normalize({"Avatar Character": bad})["Avatar Character"] == "Miorine"
+    assert "Avatar Character" in personalities.OPTIONAL["3D model"]
+
+
 # ---------------------------------------------------------------------------
 # The chat window with her
 # ---------------------------------------------------------------------------
@@ -149,6 +158,9 @@ class FakeLink:
 
     def act(self, act):
         self.sent.append(("act", act))
+
+    def character(self, name):
+        self.sent.append(("character", name))
 
     def personality(self, name):
         self.sent.append(("personality", name))
@@ -233,9 +245,14 @@ def test_settings_window_avatar_turns_the_voice_on(stage, monkeypatch):
     assert not win.ui.avatarBox.isHidden()
     assert win.ui.ttsCheck.isChecked() and not win.ui.ttsCheck.isEnabled()
     assert "Connected" in win.ui.avatarStatusLabel.text()
+    combo = win.ui.avatarCharacterCombo
+    assert [combo.itemData(i) for i in range(combo.count())] == ["Miorine", "Kita"]
+    assert combo.currentData() == "Miorine"
+    combo.setCurrentIndex(combo.findData("Kita"))
     win.ui.avatarPersonalityCombo.setCurrentIndex(win.ui.avatarPersonalityCombo.findData("Kuudere"))
     win.ui.avatarNotesEdit.setPlainText("Never lies down.")
     s = win.settings()
+    assert s["Avatar Character"] == "Kita"
     assert (s["Avatar"], s["TTS"], s["TTS Auto Play"], s["Avatar Personality"], s["Avatar Notes"]) == \
         (True, True, True, "Kuudere", "Never lies down.")
     win.ui.avatarCheck.setChecked(False)
@@ -288,6 +305,19 @@ def test_she_is_told_her_personality_again_when_she_appears(monkeypatch):
     assert sent == [("/api/personality", {"personality": "Tsundere"})]
     link._look()
     assert len(sent) == 1
+
+
+def test_she_is_shown_the_chosen_character_again_when_she_appears(monkeypatch):
+    link, _, sent = _link(monkeypatch, [True, False, True])
+    link._look()
+    link.character("Kita")
+    link.personality("Kuudere")
+    assert sent == [("/api/character", {"name": "Kita"}), ("/api/personality", {"personality": "Kuudere"})]
+    assert link._catalog[0] == 0.0          # her faces may differ: ask again before the next reply
+    sent.clear()
+    link._look()
+    link._look()
+    assert sent == [("/api/character", {"name": "Kita"}), ("/api/personality", {"personality": "Kuudere"})]
 
 
 def test_a_new_watcher_hears_where_things_stand(monkeypatch):

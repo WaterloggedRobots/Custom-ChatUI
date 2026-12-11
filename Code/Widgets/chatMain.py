@@ -1643,6 +1643,7 @@ class ChatMain(QMainWindow):
         self.client.stage_note = self._stage_note if s["Avatar"] else None
         self.avatar_link.watch("chat", s["Avatar"])
         if s["Avatar"]:
+            self.avatar_link.character(s["Avatar Character"])
             self.avatar_link.personality(s["Avatar Personality"])
         self.client.temperature = s["Temperature"]
         if not s["Model"] and self.models:

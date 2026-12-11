@@ -226,6 +226,7 @@ class ChatSettings(QMainWindow):
         self.ui.ttsCheck.setChecked(s["TTS"])
         self.ui.ttsCheck.blockSignals(False)
         self.on_tts_toggled(s["TTS"])
+        self._fill_avatar_characters(current=s["Avatar Character"])
         self.ui.avatarPersonalityCombo.setCurrentIndex(
             max(0, self.ui.avatarPersonalityCombo.findData(s["Avatar Personality"])))
         self.ui.avatarNotesEdit.setPlainText(s["Avatar Notes"])
@@ -257,6 +258,7 @@ class ChatSettings(QMainWindow):
             "TTS Auto Play": self.ui.ttsAutoCheck.isChecked(),
             "TTS Translate": self.ui.ttsTranslateCheck.isChecked(),
             "Avatar": self.ui.avatarCheck.isChecked(),
+            "Avatar Character": self.ui.avatarCharacterCombo.currentData(),
             "Avatar Personality": self.ui.avatarPersonalityCombo.currentData(),
             "Avatar Notes": self.ui.avatarNotesEdit.toPlainText(),
         })
@@ -518,8 +520,29 @@ class ChatSettings(QMainWindow):
         self.ui.avatarStatusLabel.repaint()
         self._show_avatar_status(link.catalog(max_age=0))
 
+    def _fill_avatar_characters(self, names=None, current=None):
+        """The Character list: the 3D model's characters (from its catalog) when she's running,
+        else the ones seen before, always with the chosen one and Miorine in it."""
+        combo = self.ui.avatarCharacterCombo
+        if current is None:
+            current = combo.currentData() or chat_settings.AVATAR_CHARACTER
+        if names:
+            self._avatar_characters = [str(n) for n in names if str(n).strip()]
+        known = list(getattr(self, "_avatar_characters", None) or [])
+        for name in (chat_settings.AVATAR_CHARACTER, current):
+            if name and name not in known:
+                known.append(name)
+        combo.blockSignals(True)
+        combo.clear()
+        for name in known:
+            combo.addItem(name, name)
+        combo.setCurrentIndex(max(0, combo.findData(current)))
+        combo.blockSignals(False)
+
     def _show_avatar_status(self, info):
         link = self.chat_main.avatar_link
+        if info is not None and info.get("characters"):
+            self._fill_avatar_characters(info["characters"])
         if info is None:
             self.ui.avatarStatusLabel.setText(
                 f"The 3D model isn't running at {link.url}. Start ChatUIAvatar on this PC (or press Play in Unity); "
@@ -528,7 +551,8 @@ class ChatSettings(QMainWindow):
         faces = len(info.get("expressions") or []) + len(info.get("specialExpressions") or [])
         self.ui.avatarStatusLabel.setText(
             f"✓ Connected: {faces} faces, {len(info.get('actions') or [])} moves, "
-            f"{len(info.get('motionSets') or [])} presets; she's {str(info.get('posture', '')).lower() or 'here'}.")
+            f"{len(info.get('motionSets') or [])} presets; she's {str(info.get('posture', '')).lower() or 'here'}"
+            + (f", showing {info['character']}." if info.get("character") else "."))
 
     # ------------------------------------------------------------------
     # Voice (text to speech)

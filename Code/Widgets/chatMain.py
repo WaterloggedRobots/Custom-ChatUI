@@ -841,6 +841,8 @@ class ChatMain(QMainWindow):
         return "▾" + (f" {own}" if own else "") + (f" +{shared}" if shared else "")
 
     def on_tool_event(self, ev):
+        if ev["state"] == "running" and ev.get("kind", "read") == "read" and self.response_start_pos is not None:
+            self._avatar_reading(True)      # reading files: the tablet comes out again
         if ev["state"] == "running":
             self.status_label.setText("🔧 " + ev["summary"].splitlines()[0])
             return
@@ -1217,6 +1219,8 @@ class ChatMain(QMainWindow):
         self._streamed_images = []
         self._tag_filter = avatar.TagFilter() if self.settings["Avatar"] else None
         self._reacted = False
+        # She reads her tablet while the model reads the prompt and files, until the answer starts.
+        self._avatar_reading(True)
         self.ui.pushButton_5.setText("Stop")
         self.client.generate(self.chat_markdown)
 
@@ -1242,9 +1246,14 @@ class ChatMain(QMainWindow):
             self.stream_phase = "thinking"
         self._insert_stream(text, muted=True)
 
+    def _avatar_reading(self, on):
+        if self.settings["Avatar"] or not on:
+            self.avatar_link.reading(on)
+
     def on_token(self, text):
         if self.response_start_pos is None:
             return
+        self._avatar_reading(False)     # before her first reaction, so it plays after the tablet goes away
         if self._tag_filter is not None:
             text, acts = self._tag_filter.feed(text)
             if acts and not self._reacted:          # she reacts as the answer appears
@@ -1269,6 +1278,7 @@ class ChatMain(QMainWindow):
         return cursor
 
     def _end_response(self):
+        self._avatar_reading(False)
         self.response_start_pos = None
         self.stream_phase = None
         self.ui.pushButton_5.setText("Send")

@@ -162,6 +162,11 @@ class FakeLink:
     def character(self, name):
         self.sent.append(("character", name))
 
+    def reading(self, on):                  # like AvatarLink, only changes are sent
+        if on != getattr(self, "_reading", False):
+            self._reading = on
+            self.sent.append(("reading", on))
+
     def personality(self, name):
         self.sent.append(("personality", name))
 
@@ -196,8 +201,14 @@ def test_reply_is_acted_and_spoken(stage, monkeypatch):
     main.response_start_pos = main.chat.textCursor().position()
     main._tag_filter, main._reacted = avatar.TagFilter(), False
     main.stream_phase = None
+    main._avatar_reading(True)                       # as _start_response does
+    main.on_tool_event({"name": "read_file", "summary": "Read a.txt", "kind": "read", "state": "running"})
+    assert link.sent[-1] == ("reading", True)
     for chunk in ["[[face: happy 0.8 | move: wa", "ve]] Hello! ", "[[face: sad 0.3]] Bye."]:
         main.on_token(chunk)
+    # the tablet goes away first, then she reacts
+    assert ("reading", False) in link.sent
+    assert link.sent.index(("reading", False)) == len(link.sent) - 2
     assert link.sent[-1] == ("act", {"expression": "happy", "intensity": 0.8, "action": "wave"})
     assert "[[" not in main.chat.toPlainText()
 
@@ -318,6 +329,15 @@ def test_she_is_shown_the_chosen_character_again_when_she_appears(monkeypatch):
     link._look()
     link._look()
     assert sent == [("/api/character", {"name": "Kita"}), ("/api/personality", {"personality": "Kuudere"})]
+
+
+def test_reading_only_sends_changes(monkeypatch):
+    link, _, sent = _link(monkeypatch, [])
+    link.reading(False)
+    link.reading(True)
+    link.reading(True)
+    link.reading(False)
+    assert sent == [("/api/reading", {"reading": True}), ("/api/reading", {"reading": False})]
 
 
 def test_a_new_watcher_hears_where_things_stand(monkeypatch):

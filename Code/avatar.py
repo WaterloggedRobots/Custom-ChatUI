@@ -7,6 +7,7 @@ on the NAS). It runs on this PC and listens on http://localhost:7870
   GET  /api/catalog      her faces, moves, presets, posture and personality
   POST /api/act          {"expression", "intensity", "action"}; or /api/motionset {"name"}
   POST /api/personality  {"personality": "Any" | "Tsundere" | "Kuudere"}
+  POST /api/reading      {"reading": true}: she takes out her tablet and reads until false
   POST /api/character    {"name": "Miorine"}: which character she is; the catalog
                          lists them under "characters" and the shown one as "character"
   POST /api/lipsync      {"visemes": [{"viseme": "A", "amount": 0.8}]}; the mouth
@@ -389,6 +390,7 @@ class AvatarLink(QObject):
         self._online = None             # None: not looked yet
         self._personality = None
         self._character = None
+        self._reading = False
         self._watchers = set()
         self._announce = threading.Event()
         threading.Thread(target=self._work, daemon=True).start()
@@ -457,6 +459,14 @@ class AvatarLink(QObject):
             self._catalog = (0.0, self._catalog[1])
         self._character = name
         self._send("/api/character", {"name": name})
+
+    def reading(self, on: bool):
+        """She reads her tablet (on) or puts it away (off). Only changes are sent."""
+        on = bool(on)
+        if on == self._reading:
+            return
+        self._reading = on
+        self._send("/api/reading", {"reading": on})
 
     def personality(self, name: str):
         self._personality = name
